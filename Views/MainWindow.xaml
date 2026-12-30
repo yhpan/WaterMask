@@ -1,0 +1,646 @@
+<Window x:Class="WaterMask.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WaterMask · EXIF 照片水印与边框工坊"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Width="1360"
+        Height="860"
+        MinWidth="1020"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgWindow}"
+        AllowDrop="True"
+        Drop="Window_Drop"
+        DragOver="Window_DragOver">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="54"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="28"/>
+        </Grid.RowDefinitions>
+
+        <!-- Top Studio Toolbar -->
+        <Border Grid.Row="0" Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="14,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- App Logo & Title -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="pack://application:,,,/Assets/app.ico" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="WaterMask" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock Text="EXIF 相机水印与相框工坊" FontSize="10.5" Foreground="{StaticResource TextMuted}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Quick Action Bar -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Button Content="＋ 添加照片" Style="{StaticResource StudioButton}" Click="BtnAddPhotos_Click" Margin="0,0,8,0"/>
+                    <Button Content="📁 添加文件夹" Style="{StaticResource StudioButton}" Click="BtnAddFolder_Click" Margin="0,0,8,0"/>
+                    <Button x:Name="BtnApplyAll" Content="✦ 应用样式到全部" Style="{StaticResource StudioButton}" Click="BtnApplyToAll_Click" IsEnabled="False" Margin="0,0,8,0"/>
+                    <Button x:Name="BtnClearAll" Content="清空列表" Style="{StaticResource StudioButton}" Click="BtnClearAll_Click" IsEnabled="False"/>
+                </StackPanel>
+
+                <!-- Export Buttons -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnExportCurrent" Content="导出当前照片" Style="{StaticResource PrimaryButton}" Click="BtnExportCurrent_Click" IsEnabled="False" Margin="0,0,8,0"/>
+                    <Button x:Name="BtnExportAll" Content="批量导出全部" Style="{StaticResource AccentButton}" Click="BtnExportAll_Click" IsEnabled="False"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main 3-Column Studio Workspace -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="360"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Column: Photo Queue -->
+            <Border Grid.Column="0" Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="38"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="12,0">
+                        <Grid>
+                            <TextBlock x:Name="TxtQueueHeader" Text="照片队列 (0)" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"/>
+                        </Grid>
+                    </Border>
+                    <ListBox x:Name="PhotoListBox"
+                             Grid.Row="1"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="PhotoListBox_SelectionChanged"
+                             Padding="6">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Margin" Value="0,0,0,6"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="ItemBd"
+                                                    Background="{StaticResource BgCard}"
+                                                    BorderBrush="{StaticResource BorderSubtle}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="7"
+                                                    Padding="7">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ItemBd" Property="Background" Value="{StaticResource BgHover}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="ItemBd" Property="Background" Value="#172536"/>
+                                                    <Setter TargetName="ItemBd" Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="48" Height="48" CornerRadius="5" Background="#0C0E13" ClipToBounds="True">
+                                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="8,0,4,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding FileName}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding SummaryText}" FontSize="10" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Content="✕" FontSize="10" Width="20" Height="20"
+                                            Background="Transparent" Foreground="#64748B" BorderThickness="0"
+                                            Click="BtnRemovePhoto_Click" Tag="{Binding}" VerticalAlignment="Top" Cursor="Hand"
+                                            ToolTip="移除此照片"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- Center Column: Live WYSIWYG Preview Canvas -->
+            <Grid Grid.Column="1" Background="#0A0C10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Preview Info Strip -->
+                <Border Grid.Row="0" Background="#11141B" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="14,0">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtPreviewMeta" Text="拖入照片开始创作 · 支持直接在预览图上拖拽微调水印位置" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtOutputDims" Text="" FontSize="11" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button Content="重置偏移" Style="{StaticResource StudioButton}" Padding="8,3" FontSize="11" Click="BtnResetOffset_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Preview Image Area -->
+                <Grid Grid.Row="1" Margin="20">
+                    <Image x:Name="PreviewImage"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Cursor="SizeAll"
+                           MouseLeftButtonDown="PreviewImage_MouseLeftButtonDown"
+                           MouseMove="PreviewImage_MouseMove"
+                           MouseLeftButtonUp="PreviewImage_MouseLeftButtonUp"/>
+
+                    <!-- Empty Dropzone Overlay -->
+                    <Border x:Name="EmptyDropZone"
+                            Background="#121620"
+                            BorderBrush="#2E374D"
+                            BorderThickness="1.5"
+                            CornerRadius="14"
+                            MaxWidth="460"
+                            MaxHeight="300"
+                            Padding="30"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <Image Source="pack://application:,,,/Assets/app.ico" Width="56" Height="56" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,0,14"/>
+                            <TextBlock Text="拖拽照片或文件夹到这里" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+                            <TextBlock Text="自动解析 EXIF 快门 / 光圈 / ISO / 焦距 / 相机型号" FontSize="12" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button Content="选择照片" Style="{StaticResource PrimaryButton}" Click="BtnAddPhotos_Click" Margin="0,0,10,0" Padding="18,8"/>
+                                <Button Content="导入文件夹" Style="{StaticResource StudioButton}" Click="BtnAddFolder_Click" Padding="16,8"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Batch Progress Overlay -->
+                <Border x:Name="ExportOverlay"
+                        Grid.RowSpan="2"
+                        Background="#CC0A0C10"
+                        Visibility="Collapsed">
+                    <Border Background="{StaticResource BgPanel}" BorderBrush="{StaticResource AccentBlue}" BorderThickness="1" CornerRadius="10" Padding="24" Width="340" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtExportProgressTitle" Text="正在渲染导出..." FontSize="14" FontWeight="Bold" Margin="0,0,0,10"/>
+                            <ProgressBar x:Name="ExportProgressBar" Height="8" Minimum="0" Maximum="100" Foreground="#38BDF8" Background="#1E222E" BorderThickness="0" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="TxtExportProgressDetail" Text="0 / 0" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                    </Border>
+                </Border>
+            </Grid>
+
+            <!-- Right Column: Inspector Tabs -->
+            <Border Grid.Column="2" Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1,0,0,0">
+                <TabControl Background="Transparent" BorderThickness="0">
+
+                    <!-- TAB 1: Template & Layout -->
+                    <TabItem Header="模板与布局">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10">
+                            <StackPanel>
+                                <!-- Presets -->
+                                <TextBlock Text="我的预设方案" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="CmbPresets" Grid.Column="0" DisplayMemberPath="Name" SelectionChanged="CmbPresets_SelectionChanged"/>
+                                    <Button Grid.Column="1" Content="保存" Style="{StaticResource StudioButton}" Padding="9,5" Margin="6,0,0,0" Click="BtnSavePreset_Click" ToolTip="将当前样式另存为预设"/>
+                                    <Button Grid.Column="2" Content="删" Style="{StaticResource StudioButton}" Padding="8,5" Margin="4,0,0,0" Click="BtnDeletePreset_Click" ToolTip="删除当前选中预设"/>
+                                </Grid>
+
+                                <!-- 6 Built-in Copicseal-style Visual Templates -->
+                                <TextBlock Text="风格模板（点击即时切换 · 共 6 套）" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
+                                <UniformGrid Columns="2" Margin="-3,0,-3,14">
+                                    <!-- 1. Classic Bottom Bar -->
+                                    <RadioButton x:Name="TplClassic" GroupName="Templates" Style="{StaticResource TemplateCardButton}" Tag="ClassicBottomBar" Click="TemplateCard_Click" IsChecked="True">
+                                        <StackPanel>
+                                            <Border Height="76" CornerRadius="5" Background="#0C0E13" ClipToBounds="True" Margin="0,0,0,5">
+                                                <Image x:Name="ImgTplClassic" Stretch="Uniform"/>
+                                            </Border>
+                                            <TextBlock Text="经典白底边框" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="画廊白框 · 品牌铭牌" FontSize="9.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+
+                                    <!-- 2. Blur Card -->
+                                    <RadioButton x:Name="TplBlur" GroupName="Templates" Style="{StaticResource TemplateCardButton}" Tag="BlurCard" Click="TemplateCard_Click">
+                                        <StackPanel>
+                                            <Border Height="76" CornerRadius="5" Background="#0C0E13" ClipToBounds="True" Margin="0,0,0,5">
+                                                <Image x:Name="ImgTplBlur" Stretch="Uniform"/>
+                                            </Border>
+                                            <TextBlock Text="毛玻璃悬浮框" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="模糊底衬 · 圆角阴影" FontSize="9.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+
+                                    <!-- 3. Polaroid Vintage -->
+                                    <RadioButton x:Name="TplPolaroid" GroupName="Templates" Style="{StaticResource TemplateCardButton}" Tag="PolaroidVintage" Click="TemplateCard_Click">
+                                        <StackPanel>
+                                            <Border Height="76" CornerRadius="5" Background="#0C0E13" ClipToBounds="True" Margin="0,0,0,5">
+                                                <Image x:Name="ImgTplPolaroid" Stretch="Uniform"/>
+                                            </Border>
+                                            <TextBlock Text="拍立得复古框" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="暖白相纸 · 居中留白" FontSize="9.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+
+                                    <!-- 4. Dark Cinema -->
+                                    <RadioButton x:Name="TplCinema" GroupName="Templates" Style="{StaticResource TemplateCardButton}" Tag="DarkCinema" Click="TemplateCard_Click">
+                                        <StackPanel>
+                                            <Border Height="76" CornerRadius="5" Background="#0C0E13" ClipToBounds="True" Margin="0,0,0,5">
+                                                <Image x:Name="ImgTplCinema" Stretch="Uniform"/>
+                                            </Border>
+                                            <TextBlock Text="暗黑胶片框" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="深邃黑框 · 影院细线" FontSize="9.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+
+                                    <!-- 5. Inner Overlay -->
+                                    <RadioButton x:Name="TplInner" GroupName="Templates" Style="{StaticResource TemplateCardButton}" Tag="InnerOverlay" Click="TemplateCard_Click">
+                                        <StackPanel>
+                                            <Border Height="76" CornerRadius="5" Background="#0C0E13" ClipToBounds="True" Margin="0,0,0,5">
+                                                <Image x:Name="ImgTplInner" Stretch="Uniform"/>
+                                            </Border>
+                                            <TextBlock Text="无框内嵌角标" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="九宫格定位 · 毛玻璃条" FontSize="9.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+
+                                    <!-- 6. Retro Stamp -->
+                                    <RadioButton x:Name="TplRetro" GroupName="Templates" Style="{StaticResource TemplateCardButton}" Tag="RetroStamp" Click="TemplateCard_Click">
+                                        <StackPanel>
+                                            <Border Height="76" CornerRadius="5" Background="#0C0E13" ClipToBounds="True" Margin="0,0,0,5">
+                                                <Image x:Name="ImgTplRetro" Stretch="Uniform"/>
+                                            </Border>
+                                            <TextBlock Text="复古时间戳" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="琥珀印记 · 胶片参数" FontSize="9.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </UniformGrid>
+
+                                <!-- Aspect Ratio & Bar Position -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="画布比例" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="CmbAspectRatio" SelectionChanged="ConfigControl_Changed">
+                                            <ComboBoxItem Content="原图自适应" Tag="Auto" IsSelected="True"/>
+                                            <ComboBoxItem Content="1:1 正方形" Tag="Square1x1"/>
+                                            <ComboBoxItem Content="4:5 竖屏" Tag="Portrait4x5"/>
+                                            <ComboBoxItem Content="3:4 竖屏" Tag="Portrait3x4"/>
+                                            <ComboBoxItem Content="16:9 横屏" Tag="Landscape16x9"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="边框信息栏位置" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="CmbBarPos" SelectionChanged="ConfigControl_Changed">
+                                            <ComboBoxItem Content="照片底部" Tag="Bottom" IsSelected="True"/>
+                                            <ComboBoxItem Content="照片顶部" Tag="Top"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Frame Geometry Sliders -->
+                                <TextBlock Text="几何与质感调节" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,2,0,8"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="外框留白边距" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValPadding" Text="3.2%" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldPadding" Minimum="0" Maximum="20" TickFrequency="0.5" Value="3.2" ValueChanged="ConfigControl_Changed" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="信息栏高度" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValBarHeight" Text="12.0%" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldBarHeight" Minimum="5" Maximum="28" TickFrequency="0.5" Value="12.0" ValueChanged="ConfigControl_Changed" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="照片圆角" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValCorner" Text="0" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldCorner" Minimum="0" Maximum="60" TickFrequency="1" Value="0" ValueChanged="ConfigControl_Changed" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="卡片阴影" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValShadow" Text="0.0" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldShadow" Minimum="0" Maximum="1" SmallChange="0.05" Value="0" ValueChanged="ConfigControl_Changed" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="毛玻璃模糊半径 (BlurCard)" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValBlur" Text="45" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldBlur" Minimum="0" Maximum="100" Value="45" ValueChanged="ConfigControl_Changed" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="模糊背景压暗 (提升文字对比度)" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValBlurDim" Text="0.30" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldBlurDim" Minimum="0" Maximum="0.8" Value="0.30" ValueChanged="ConfigControl_Changed" Margin="0,0,0,10"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <!-- TAB 2: Watermark Style & Position -->
+                    <TabItem Header="样式与位置">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10">
+                            <StackPanel>
+                                <!-- 9-Grid Watermark Position -->
+                                <TextBlock Text="水印九宫格位置 (无框模式 / 角标位置)" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
+                                <UniformGrid Columns="3" Rows="3" Width="168" HorizontalAlignment="Left" Margin="0,0,0,10">
+                                    <RadioButton x:Name="AncTL" Content="↖" Tag="TopLeft" Style="{StaticResource AnchorGridButton}" Click="AnchorBtn_Click"/>
+                                    <RadioButton x:Name="AncTC" Content="↑" Tag="TopCenter" Style="{StaticResource AnchorGridButton}" Click="AnchorBtn_Click"/>
+                                    <RadioButton x:Name="AncTR" Content="↗" Tag="TopRight" Style="{StaticResource AnchorGridButton}" Click="AnchorBtn_Click"/>
+                                    <RadioButton x:Name="AncML" Content="←" Tag="MiddleLeft" Style="{StaticResource AnchorGridButton}" Click="AnchorBtn_Click"/>
+                                    <RadioButton x:Name="AncC"  Content="•" Tag="Center" Style="{StaticResource AnchorGridButton}" Click="AnchorBtn_Click"/>
+                                    <RadioButton x:Name="AncMR" Content="→" Tag="MiddleRight" Style="{StaticResource AnchorGridButton}" Click="AnchorBtn_Click"/>
+                                    <RadioButton x:Name="AncBL" Content="↙" Tag="BottomLeft" Style="{StaticResource AnchorGridButton}" Click="AnchorBtn_Click" IsChecked="True"/>
+                                    <RadioButton x:Name="AncBC" Content="↓" Tag="BottomCenter" Style="{StaticResource AnchorGridButton}" Click="AnchorBtn_Click"/>
+                                    <RadioButton x:Name="AncBR" Content="↘" Tag="BottomRight" Style="{StaticResource AnchorGridButton}" Click="AnchorBtn_Click"/>
+                                </UniformGrid>
+
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="水平位置微调 X (也可直接拖拽预览图)" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValOffsetX" Text="0%" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldOffsetX" Minimum="-45" Maximum="45" Value="0" ValueChanged="ConfigControl_Changed" Margin="0,0,0,8"/>
+
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="垂直位置微调 Y" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValOffsetY" Text="0%" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldOffsetY" Minimum="-45" Maximum="45" Value="0" ValueChanged="ConfigControl_Changed" Margin="0,0,0,12"/>
+
+                                <!-- Colors -->
+                                <TextBlock Text="配色方案" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="72"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="背景颜色" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtBgColor" Grid.Column="1" Text="#FFFFFF" TextChanged="ColorText_Changed"/>
+                                    <Button Grid.Column="2" Content="调色" Style="{StaticResource StudioButton}" Padding="8,4" Margin="6,0,0,0" Tag="Bg" Click="BtnPickColor_Click"/>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="72,0,0,10">
+                                    <Button Background="#FFFFFF" Style="{StaticResource SwatchButton}" Tag="Bg|#FFFFFF" Click="Swatch_Click"/>
+                                    <Button Background="#F9F7F2" Style="{StaticResource SwatchButton}" Tag="Bg|#F9F7F2" Click="Swatch_Click"/>
+                                    <Button Background="#111216" Style="{StaticResource SwatchButton}" Tag="Bg|#111216" Click="Swatch_Click"/>
+                                    <Button Background="#1E293B" Style="{StaticResource SwatchButton}" Tag="Bg|#1E293B" Click="Swatch_Click"/>
+                                    <Button Background="#2C241E" Style="{StaticResource SwatchButton}" Tag="Bg|#2C241E" Click="Swatch_Click"/>
+                                </StackPanel>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="72"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="主文字色" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtPrimaryColor" Grid.Column="1" Text="#14171F" TextChanged="ColorText_Changed"/>
+                                    <Button Grid.Column="2" Content="调色" Style="{StaticResource StudioButton}" Padding="8,4" Margin="6,0,0,0" Tag="Primary" Click="BtnPickColor_Click"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="72"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="副文字色" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtSecondaryColor" Grid.Column="1" Text="#64748B" TextChanged="ColorText_Changed"/>
+                                    <Button Grid.Column="2" Content="调色" Style="{StaticResource StudioButton}" Padding="8,4" Margin="6,0,0,0" Tag="Secondary" Click="BtnPickColor_Click"/>
+                                </Grid>
+
+                                <!-- Typography -->
+                                <TextBlock Text="字体与透明度" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,6,0,6"/>
+                                <ComboBox x:Name="CmbFontFamily" SelectionChanged="ConfigControl_Changed" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="文字大小缩放" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValFontScale" Text="1.00x" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldFontScale" Minimum="0.5" Maximum="2.2" Value="1.0" ValueChanged="ConfigControl_Changed" Margin="0,0,0,8"/>
+
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="水印不透明度" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValOpacity" Text="100%" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldOpacity" Minimum="0.1" Maximum="1.0" Value="1.0" ValueChanged="ConfigControl_Changed" Margin="0,0,0,8"/>
+
+                                <CheckBox x:Name="ChkBoldPrimary" Content="主参数加粗" IsChecked="True" Checked="ConfigControl_Changed" Unchecked="ConfigControl_Changed"/>
+                                <CheckBox x:Name="ChkPillBackdrop" Content="内嵌水印半透明底框" IsChecked="True" Checked="ConfigControl_Changed" Unchecked="ConfigControl_Changed"/>
+                                <CheckBox x:Name="ChkTextShadow" Content="内嵌文字阴影增强" IsChecked="True" Checked="ConfigControl_Changed" Unchecked="ConfigControl_Changed"/>
+
+                                <!-- Brand Logo -->
+                                <TextBlock Text="相机品牌 Logo" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,10,0,6"/>
+                                <CheckBox x:Name="ChkShowLogo" Content="显示相机品牌图标" IsChecked="True" Checked="ConfigControl_Changed" Unchecked="ConfigControl_Changed" Margin="0,0,0,6"/>
+                                <ComboBox x:Name="CmbBrandLogo" SelectionChanged="ConfigControl_Changed" Margin="0,0,0,8"/>
+
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="Logo 缩放" FontSize="11.5"/>
+                                    <TextBlock x:Name="ValLogoScale" Text="1.00x" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider x:Name="SldLogoScale" Minimum="0.5" Maximum="2.0" Value="1.0" ValueChanged="ConfigControl_Changed" Margin="0,0,0,8"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Content="选择自定义 Logo 图片..." Style="{StaticResource StudioButton}" Click="BtnPickCustomLogo_Click"/>
+                                    <Button Grid.Column="1" Content="清除" Style="{StaticResource StudioButton}" Margin="6,0,0,0" Click="BtnClearCustomLogo_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <!-- TAB 3: EXIF Info & Export -->
+                    <TabItem Header="EXIF 与导出">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10">
+                            <StackPanel>
+                                <TextBlock Text="自动识别的 EXIF 参数 (支持手动修改)" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="68"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="相机品牌" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtExifMake" Grid.Column="1" TextChanged="ExifText_Changed"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="68"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="相机型号" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtExifModel" Grid.Column="1" TextChanged="ExifText_Changed"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="68"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="镜头型号" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtExifLens" Grid.Column="1" TextChanged="ExifText_Changed"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="焦距" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2"/>
+                                        <TextBox x:Name="TxtExifFocal" TextChanged="ExifText_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="光圈" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2"/>
+                                        <TextBox x:Name="TxtExifAperture" TextChanged="ExifText_Changed"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="快门速度" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2"/>
+                                        <TextBox x:Name="TxtExifShutter" TextChanged="ExifText_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="ISO 感光度" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2"/>
+                                        <TextBox x:Name="TxtExifIso" TextChanged="ExifText_Changed"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="68"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="拍摄时间" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtExifDate" Grid.Column="1" TextChanged="ExifText_Changed"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="68"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="自定义署名" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtCustomSig" Grid.Column="1" TextChanged="ColorText_Changed"/>
+                                </Grid>
+
+                                <!-- Display Content Switches -->
+                                <TextBlock Text="水印显示内容与格式" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,4,0,6"/>
+                                <UniformGrid Columns="2" Margin="0,0,0,6">
+                                    <CheckBox x:Name="ChkShowCamera" Content="显示相机名" IsChecked="True" Checked="ConfigControl_Changed" Unchecked="ConfigControl_Changed"/>
+                                    <CheckBox x:Name="ChkShowLens" Content="显示镜头名" IsChecked="True" Checked="ConfigControl_Changed" Unchecked="ConfigControl_Changed"/>
+                                    <CheckBox x:Name="ChkShowParams" Content="显示曝光参数" IsChecked="True" Checked="ConfigControl_Changed" Unchecked="ConfigControl_Changed"/>
+                                    <CheckBox x:Name="ChkShowDate" Content="显示日期" IsChecked="True" Checked="ConfigControl_Changed" Unchecked="ConfigControl_Changed"/>
+                                    <CheckBox x:Name="ChkShowDivider" Content="显示分割线" IsChecked="True" Checked="ConfigControl_Changed" Unchecked="ConfigControl_Changed"/>
+                                </UniformGrid>
+
+                                <TextBlock Text="参数格式模板 (可用 {Focal} {Aperture} {Shutter} {ISO} {Date})" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtParamsFormat" Text="{}{Focal}  {Aperture}  {Shutter}  {ISO}" TextChanged="ColorText_Changed" Margin="0,0,0,14"/>
+
+                                <!-- Export Settings -->
+                                <Border BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="导出设置" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="输出格式" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,3"/>
+                                                <ComboBox x:Name="CmbExportFormat" SelectionChanged="ConfigControl_Changed">
+                                                    <ComboBoxItem Content="JPEG (推荐)" Tag="JPG" IsSelected="True"/>
+                                                    <ComboBoxItem Content="PNG (无损)" Tag="PNG"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="输出分辨率" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,3"/>
+                                                <ComboBox x:Name="CmbMaxEdge" SelectionChanged="ConfigControl_Changed">
+                                                    <ComboBoxItem Content="原图分辨率" Tag="0" IsSelected="True"/>
+                                                    <ComboBoxItem Content="长边 4096px" Tag="4096"/>
+                                                    <ComboBoxItem Content="长边 3840px (4K)" Tag="3840"/>
+                                                    <ComboBoxItem Content="长边 2048px" Tag="2048"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,6">
+                                            <TextBlock Text="JPEG 画质" FontSize="11.5"/>
+                                            <TextBlock x:Name="ValJpegQuality" Text="95" FontSize="11.5" Foreground="{StaticResource AccentBlue}" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <Slider x:Name="SldJpegQuality" Minimum="60" Maximum="100" Value="95" ValueChanged="ConfigControl_Changed" Margin="0,0,0,10"/>
+
+                                        <TextBlock Text="输出目录 (留空则导出到原图所在目录的 WaterMask_Output)" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,3"/>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TxtOutputDir" Grid.Column="0"/>
+                                            <Button Grid.Column="1" Content="浏览..." Style="{StaticResource StudioButton}" Padding="9,4" Margin="6,0,0,0" Click="BtnChooseOutputDir_Click"/>
+                                        </Grid>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="72"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="文件名后缀" FontSize="11.5" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="TxtSuffix" Grid.Column="1" Text="_wm" TextChanged="ColorText_Changed"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                </TabControl>
+            </Border>
+        </Grid>
+
+        <!-- Bottom Status Bar -->
+        <Border Grid.Row="2" Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="14,0">
+            <Grid>
+                <TextBlock x:Name="TxtStatusBar" Text="就绪 · 绿色便携版 (配置与预设保存在程序同目录 presets.json)" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                <TextBlock Text="WaterMask v1.0 · Zero-Install Portable" FontSize="10.5" Foreground="#64748B" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,22 @@
+# Build outputs
+bin/
+obj/
+
+# Visual Studio / Editor
+.vs/
+.vscode/
+*.user
+*.suo
+*.cache
+
+# Local offline NuGet config (not needed on standard environments)
+nuget.config
+
+# User runtime data
+presets.json
+WaterMask_Output/
+WaterMask_Portable/presets.json
+
+# OS files
+Thumbs.db
+Desktop.ini
